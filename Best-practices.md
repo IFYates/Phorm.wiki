@@ -1,5 +1,9 @@
 Lists of best practices in regards to performance, correctness, and quality, as learned through use of the framework.
 
+# Get
+* If nullable reference types is enabled for your project, you can safely assume that `Get<T[]>` will never return null.  
+The suggested syntax is therefore `Get<T[]>()!`.
+
 # Contracts
 Provider-specific suggestions will be tagged, where known.
 
