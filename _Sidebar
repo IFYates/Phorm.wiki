@@ -1,0 +1,18 @@
+* [Home](Home)
+* [Ethos](Ethos)
+* [Getting started](getting-started)
+* [Best practices](best-practices)
+
+# Feature "how to"s
+* [Contract and entity modeling](howto-contracts)
+* [Retrieving entities](howto-get)
+* [Sending data](howto-call)
+* [Matching additional resultsets](howto-get#resultsets)
+* [Transforming data](howto-transphormation)
+* [Encrypting/decrypting data](howto-transphormation#encryption)
+* [Handling contract output and results](howto-call#output)
+* [Entity polymorphism](howto-genspec)
+* [Connection contexts](howto-connectivity#context)
+* [Using transactions](howto-connectivity#transactions)
+* [Log and error events](howto-events)
+* [Support for use in DI](howto-di)
