@@ -3,16 +3,16 @@ Entities are retrieved from the datasource using one of the `Get`/`GetAsync` cal
 All examples below use the `Get` syntax but are equally valid for `GetAsync`.
 
 # One or Many
-The call will function based on whether a single entity is requested or an array of entities.
+The call to `Get` will function based on whether a single entity is requested or an array of entities.
 
 ```CSharp
 TResult? entity = session.Get<TResult>(); // null or single instance
 ```
 
-If the `StrictResultSize` property is `true`, a datasource result containing multiple entities will throw InvalidOperationException`.
+If the `StrictResultSize` property is `true`, a datasource result containing multiple entities on a `Get` call will throw `InvalidOperationException`.
 
 ```CSharp
-TResult[] entities = session.Get<TResult[]>()!; // Always an array; empty or full
+TResult[] entities = session.Get<TResult[]>()!; // Always an array; empty or filled
 ```
 
 # Entity DTOs
@@ -120,3 +120,72 @@ public interface IDataView : IPhormContract
 Data[] someData = session.From<IDataView>().Get<Data[]>()!;
 // SQL: SELECT [Id], [Key], [Value] FROM [dbo].[vw_Data]
 ```
+
+# From contract
+The style preferred by Pho/rm is to create a separation between the "physical" storage structure (the table) and the entity DTO using procedures.
+
+```SQL
+CREATE PROCEDURE [dbo].[usp_GetAllDataItems]
+AS
+    SET NOCOUNT ON
+
+    SELECT [Id] AS [DataId], -- Aliasing to cover change of underlying structure
+            [Key] AS [DataKey],
+            [Value] AS [DataValue]
+        FROM [dbo].[Data]
+
+RETURN 1
+```
+
+```CSharp
+public class Data : IGetAllDataItems
+{
+    // Renaming contract result fields to cover change of entity DTO
+    [DataMember(Name = "DataId")]    public long Id { get; set; }
+    [DataMember(Name = "DataKey")]   public string Key { get; set; }
+    [DataMember(Name = "DataValue")] public string Value { get; set; }
+}
+public interface IGetAllDataItems : IPhormContract
+{
+}
+
+Data[] allData = session.From<IGetAllDataItems>().Get<Data[]>()!;
+```
+
+We can also provide complicated filter logic using contract arguments:
+```SQL
+CREATE PROCEDURE [dbo].[usp_GetDataItems]
+    @Key NVARCHAR(50) = NULL
+AS
+    SET NOCOUNT ON
+
+    SELECT [Id], [Key], [Value]
+        FROM [dbo].[Data]
+        WHERE @Key IS NULL OR [Key] LIKE @Key
+
+RETURN 1
+```
+
+```CSharp
+public class Data : IGetDataItems
+{
+    public long Id { get; set; }
+    public string Key { get; set; }
+    public string Value { get; set; }
+}
+public interface IGetDataItems : IPhormContract
+{
+    string Key { get; } // Value being sent as parameter
+}
+
+Data[] someData = session.From<IGetAllDataItems>(new { Key = "Key%" })
+    .Get<Data[]>()!;
+```
+
+The `From` argument accepts the same options as for [action contracts](howto-call).
+
+## Output and return
+The steps for [handling contract output and returns](howto-call#output) is the same as for action contracts.
+
+# Resultsets
+TODO

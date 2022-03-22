@@ -9,7 +9,7 @@ Then check out the [getting started guide](getting-started).
 * [Matching additional resultsets](howto-get#resultsets)
 * [Transforming data](howto-transphormation)
 * [Encrypting/decrypting data](howto-transphormation#encryption)
-* [Handling contract output and results](howto-call#output)
+* [Handling contract output and returns](howto-call#output)
 * [Entity polymorphism](howto-genspec)
 * [Connection contexts](howto-connectivity#context)
 * [Using transactions](howto-connectivity#transactions)

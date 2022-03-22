@@ -7,3 +7,9 @@ There are 2 main types of contract used by Pho/rm:
 1. Action contracts, for [sending data](howto-call) or performing actions on the datasource
 
 The referenced pages go in to detailed examples of how to use each type of contract.
+
+# Naming
+Pho/rm will automatically attempt to resolve the default schema (namespace) for a datasource on connection.  
+This value can be set specifically on each contract using a `DataMemberAttribute` or `PhormContractAttribute`.
+
+Each database object type can have prefixes set, to automatically name contract and entity usage correctly.

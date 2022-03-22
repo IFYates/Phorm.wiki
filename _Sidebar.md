@@ -3,15 +3,15 @@
 * [Getting started](getting-started)
 * [Best practices](best-practices)
 
-# Feature "how to"s
-* [Contract and entity modeling](howto-contracts)
-* [Retrieving entities](howto-get)
-* [Sending data](howto-call)
-* [Matching additional resultsets](howto-get#resultsets)
+# Contents
+* [Contracts](howto-contracts)
+* [Get / GetAsync](howto-get)
+  * [Additional resultsets](howto-get#resultsets)
+* [Call / CallAsync](howto-call)
+  * [Contract output and returns](howto-call#output)
 * [Transforming data](howto-transphormation)
-* [Encrypting/decrypting data](howto-transphormation#encryption)
-* [Handling contract output and results](howto-call#output)
-* [Entity polymorphism](howto-genspec)
+  * [Encrypting/decrypting data](howto-transphormation#encryption)
+* [Entity polymorphism via GenSpec](howto-genspec)
 * [Connection contexts](howto-connectivity#context)
 * [Using transactions](howto-connectivity#transactions)
 * [Log and error events](howto-events)
