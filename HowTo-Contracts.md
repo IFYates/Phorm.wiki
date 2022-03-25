@@ -3,13 +3,33 @@ As with any other part of software design, this is a codified agreed data shape 
 
 # Types
 There are 2 main types of contract used by Pho/rm:
-1. Get/retrieve contracts, for [retrieving entities](howto-get) from the datasource
+1. Data contracts, for [retrieving entities](howto-get) from the datasource
 1. Action contracts, for [sending data](howto-call) or performing actions on the datasource
 
 The referenced pages go in to detailed examples of how to use each type of contract.
 
 # Naming
 Pho/rm will automatically attempt to resolve the default schema (namespace) for a datasource on connection.  
-This value can be set specifically on each contract using a `DataMemberAttribute` or `PhormContractAttribute`.
+This value can be set specifically on each contract by using the `Namespace` property on a `DataMemberAttribute` or `PhormContractAttribute`.
 
-Each database object type can have prefixes set, to automatically name contract and entity usage correctly.
+Unless specified using the `Name` property of a `DataContractAttr` or `PhormContractAttribute`, the name of the given type will be used, with the leading `I` of an interface omitted.
+
+```CSharp
+class MyType1 { } // Will use [default-schema].[prefix_MyType1]
+interface IMyType2 { } // Will use [default-schema].[prefix_MyType2]
+
+[DataContract(Namespace = "schema", Name = "DbObject")]
+class MyType3 { } // Will use [schema].[prefix_DbObject]
+```
+
+## Prefix
+The contract prefix used is based on the "object type" (assumed by use unless specified).  
+For example, all [`Call`](howto-call) and `From` uses are assumed to be `StoredProcedure` types, while [`Get`](howto-get) calls on the session will assume `Table`.
+
+```CSharp
+IPhormSession session = phormConnectionProvider.GetSession();
+session.ProcedurePrefix = "sp_";
+
+int result = session.Call<IMyType2>();
+// SQL: EXEC [default-schema].[sp_MyType2]
+```
