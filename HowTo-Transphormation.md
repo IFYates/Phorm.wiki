@@ -52,7 +52,7 @@ var result = session.Get<Entity>();
 // result.Data.Value2 == 12345
 ```
 
-The JSON serialiser settings can be changed via `IFY.Phorm.TODO.`.
+The JSON serialiser settings can be changed by setting the `IFY.Phorm.GlobalSettings.NewtonsoftJsonSerializerSettings` property.
 
 # Enums
 Pho/rm will implicitly deal with enum value transformation without any help, but the `EnumValueAttribute` can be used to override default behaviour.

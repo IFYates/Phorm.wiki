@@ -133,16 +133,41 @@ int result = session.Call<IAction>(arg);
 // arg.Value will now be 99
 ```
 
-Alternatively, an anonymous object can achieve the same using a `ContractMember` instance.
+Contract members with both `get` and `set` will send the existing value:
+```CSharp
+interface IAction : IPhormContract
+{
+    int Value { get; set; }
+}
+
+var arg = new ActionEntity { Value = 50 };
+
+int result = session.Call<IAction>(arg);
+// SQL: EXEC [dbo].[usp_Action] @Value OUTPUT = 50
+```
+
+Alternatively, an anonymous object can achieve the same using a `ContractMember` instance:
 ```CSharp
 var arg = new
 {
-    Value = ContractMember.Out<int>()
+    Value = ContractMember.Out<int>() // Use InOut to also send a value on Call
 };
 
 int result = session.Call<IAction>(arg);
 // SQL: EXEC [dbo].[usp_Action] @Value OUTPUT
 // arg.Value.Value will now be 99
+```
+
+This same approach can be used to capture the return value in a property:
+```CSharp
+var arg = new
+{
+    Value = ContractMember.RetVal()
+};
+
+int result = session.Call<IAction>(arg);
+// SQL: EXEC [dbo].[usp_Action]
+// arg.Value.Value will be the same value as result
 ```
 
 # Member attributes
