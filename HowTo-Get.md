@@ -1,3 +1,16 @@
+**Contents**
+- [One or Many](#one-or-many)
+- [Entity DTOs](#entity-dtos)
+  - [Member attributes](#member-attributes)
+- [Retrieve from table / view](#retrieve-from-table--view)
+- [Retrieve from contract](#retrieve-from-contract)
+  - [Output and return](#output-and-return)
+- [Resultsets](#resultsets)
+- [GenSpec](#genspec)
+- [Additional information](#additional-information)
+
+---
+
 Entities are retrieved from the datasource using one of the `Get`/`GetAsync` calls.
 
 All examples below use the `Get` syntax but are equally valid for `GetAsync`.
@@ -323,3 +336,7 @@ IEnumerable<Faculty> faculty = results.OfType<Faculty>();
 Note that `Get<GenSpec<...>>` can be safely assumed to never return `null` with the `!` decorator.
 
 If the results contain a record that doesn't match any condition (e.g., a `TypeId` of `3` in the above example), these will be available as the base type if it is not `abstract`, otherwise they will be excluded.
+
+# Additional information
+logs
+result

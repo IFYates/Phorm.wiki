@@ -1,3 +1,17 @@
+**Contents**
+- [Contracts](#contracts)
+  - [Ad hoc](#ad-hoc)
+  - [Interface](#interface)
+- [Parameters](#parameters)
+  - [Anonymous](#anonymous)
+  - [Entity](#entity)
+  - [Addendum](#addendum)
+- [Output](#output)
+- [Member attributes](#member-attributes)
+- [Calculated members](#calculated-members)
+
+---
+
 Action contracts (no expected resultset) are invoked with the `Call` and `CallAsync` methods.
 
 All examples below use the `Call` syntax but are equally valid for `CallAsync`.
@@ -92,12 +106,123 @@ int result = session.Call("MyContract", new { Arg1 = 99 });
 // SQL: EXEC [dbo].[usp_MyContract] @Arg1 = 99
 ```
 
-# Customisation
-
-renaming
-member attributes - EmitDefaultValue, IsRequired
-calculated members
-
 # Output
-output
-result
+Action contracts can receive "output" data from the datasource.
+```SQL
+CREATE PROCEDURE [dbo].[usp_Action]
+    @Value INT OUTPUT = NULL
+AS
+    SET NOCOUNT ON
+    SET @Value = 999
+RETURN 1
+```
+```CSharp
+interface IAction : IPhormContract
+{
+    int Value { set; } // "set" means we expect an output value
+}
+class ActionEntity : IAction
+{
+    public int Value { get; set; }
+}
+
+var arg = new ActionEntity();
+
+int result = session.Call<IAction>(arg);
+// SQL: EXEC [dbo].[usp_Action] @Value OUTPUT
+// arg.Value will now be 99
+```
+
+Alternatively, an anonymous object can achieve the same using a `ContractMember` instance.
+```CSharp
+var arg = new
+{
+    Value = ContractMember.Out<int>()
+};
+
+int result = session.Call<IAction>(arg);
+// SQL: EXEC [dbo].[usp_Action] @Value OUTPUT
+// arg.Value.Value will now be 99
+```
+
+# Member attributes
+Outgoing contract members can be skipped using `IgnoreDataMemberAttribute`:
+```CSharp
+interface IMyContract : IPhormContract
+{
+    int Id { get; }
+    [IgnoreDataMember] string Value { get; }
+}
+
+int result = session.Call<IMyContract>(new { Id = 123, Value = "test" });
+// SQL: EXEC [dbo].[usp_MyContract] @Id = 123
+```
+
+Members can be renamed using the `Name` property of `DataMemberAttribute`:
+```CSharp
+interface IMyContract : IPhormContract
+{
+    [DataMember(Name = "NewId")]
+    int Id { get; }
+}
+
+int result = session.Call<IMyContract>(new { Id = 123 });
+// SQL: EXEC [dbo].[usp_MyContract] @NewId = 123
+```
+
+TODO
+The `EmitDefaultValue` property (default `false`) can be set to force default values to be sent on the contract:
+```CSharp
+interface IMyContract : IPhormContract
+{
+    int Id { get; }
+    [DataMember(EmitDefaultValue = true)] string? Value { get; }
+}
+
+int result = session.Call<IMyContract>(new { Id = 123 });
+// SQL: EXEC [dbo].[usp_MyContract] @Id = 123, @Value = NULL
+```
+
+TODO
+Finally, the `IsRequired` property (default `false`) can be set to cause an exception if the contract is sent incomplete:
+```CSharp
+interface IMyContract : IPhormContract
+{
+    int Id { get; }
+    [DataMember(IsRequired = true)] string? Value { get; }
+}
+
+int result = session.Call<IMyContract>(new { Id = 123 });
+// MissingMemberException is thrown
+```
+
+# Calculated members
+TODO
+Implemented interface properties will be sent like other contract members:
+```CSharp
+interface IMyContract : IPhormContract
+{
+    int Id { get; }
+    string Value => "test";
+}
+
+int result = session.Call<IMyContract>(new { Id = 123 });
+// SQL: EXEC [dbo].[usp_MyContract] @Id = 123, @Value = 'test'
+```
+
+For more complex logic, methods can be used to provide additional values using the `CalculatedValueAttribute`:
+```CSharp
+interface IMyContract : IPhormContract
+{
+    int Id { get; }
+
+    [CalculatedValue]
+    public string Value()
+    {
+        return "test2";
+    }
+}
+
+int result = session.Call<IMyContract>(new { Id = 123 });
+// SQL: EXEC [dbo].[usp_MyContract] @Id = 123, @Value = 'test2'
+```

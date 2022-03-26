@@ -1,9 +1,14 @@
+**Content**
+- [JSON](#json)
+- [Enums](#enums)
+- [Custom transformations](#custom-transformations)
+- [Encryption](#encryption)
+
+---
+
 Pho/rm supports extension decoration for transforming data to/from the datasource.
 
 By default, [JSON](#json) and [enum](#enums) transformations are included.
-
-# Custom transformation
-...
 
 # JSON
 Pho/rm currently uses [Newtonsoft JSON.NET](TODO) for JSON serialisation and deserialisation for properties marked with the `JsonValueAttribute`, due to the more flexible support for handling a given type.
@@ -79,3 +84,86 @@ Record[] results = session.Get<Record[]>(new { State = MyState.State2 })!;
 int result = session.Call<IRecord_UpdateState>(new { Id = 1, State = MyState.StateX });
 // SQL: EXEC [dbo].[usp_Record_UpdateState] @Id = 1, @State = 'State3'
 ```
+
+# Custom transformations
+To define your own input/output transformers, you must define a new "transphorm" attribute.
+
+In this example, we'll simply force text sent to storage to be in uppercase but always used as lowercase:
+```CSharp
+public class MyTransformer : AbstractTransphormAttribute
+{
+    // Uppercase in storage, but we want lowercase in the business layer
+    public override object? FromDatasource(Type type, object? data)
+    {
+        if (type != typeof(string))
+        {
+            return null; // Invalid property for this transformation
+        }
+
+        return data?.ToString().ToLower();
+    }
+
+    // Lowercase in the business layer, but we want to store uppercase
+    public override object? ToDatasource(object? data)
+    {
+        return data?.ToString().ToUpper();
+    }
+}
+```
+
+This can then be used on any contract member:
+```CSharp
+class MyEntity
+{
+    [MyTransformer] public string Text { get; set; } // Lowercase from storage
+}
+
+interface IMyEntityContract : IPhormContract
+{
+    [MyTransformer] string Text { get; } // Uppercase to storage
+}
+```
+
+# Encryption
+Pho/rm supports application-level encryption of data in either direction to the datasource using `SecureValueAttribute`:
+```CSharp
+record RecordDTO (
+    long Id,
+    [property: SecureValue("DataClassification", nameof(Id))] string Data // Decrypt on receipt
+);
+interface IRecord_UpdateData
+{
+    long Id { get; }
+    [SecureValue("DataClassification", nameof(Id))] string Data { get; } // Encrypt on send
+}
+```
+
+These properties will be processed using the relevant `IEncryptor` instance, based on the registered provider:
+```CSharp
+class MyEncryptionProvider : IEncryptionProvider
+{
+    public IEncryptor GetInstance(string dataClassification) => new MyEncryptor() { DataClassification = dataClassification };
+}
+
+class MyEncryptor : IEncryptor
+{
+    public string DataClassification { get; init; }
+    public byte[] Authenticator { get; set; }
+    public byte[] InitialVector { get; init; }
+
+    public byte[] Encrypt(byte[] data)
+    {
+        // TODO: encrypt data using this state
+    }
+
+    public byte[] Decrypt(byte[] data)
+    {
+        // TODO: decrypt data using this state
+    }
+}
+
+// Registered at startup
+IFY.Phorm.GlobalSettings.EncryptionProvider = new MyEncryptionProvider();
+```
+
+Currently, the encryption framework supports properties with type `byte`, `byte[]`, `char`, `DateTime`, `decimal`, `double`, `float`, `Guid`, `int`, `long`, `short`, or `string`. Any other property type will throw an `InvalidCastException`.
