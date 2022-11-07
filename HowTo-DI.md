@@ -2,9 +2,9 @@ Examples of using Ph/orm with DI in various popular frameworks.
 
 # Microsoft.Extensions.DependencyInjection
 ```CSharp
+// Setup
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using ConsoleDI.Example;
 
 using IHost host = Host.CreateDefaultBuilder(args)
     .ConfigureServices((_, services) =>
@@ -12,5 +12,7 @@ using IHost host = Host.CreateDefaultBuilder(args)
         services.AddTransient<IPhormSession, SqlPhormSession>()
     ).Build();
 
+// Uses
 IPhormSession session = host.Services.ServiceProvider.GetRequiredService<IPhormSession>();
+IPhormSession session = host.Services.ServiceProvider.GetRequiredService<IPhormDbConnectionProvider>().GetSession("context");
 ```

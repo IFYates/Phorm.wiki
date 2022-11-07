@@ -22,7 +22,7 @@ There are two ways to invoke an action contract:
 1. Interface
 
 ## Ad hoc
-This is not the preferred Pho/rm way, but it's possible to invoke an action contract by name without creting any additional code objects.
+This is not the preferred Pho/rm way, but it's possible to invoke an action contract by name without creating any additional code objects.
 
 ```CSharp
 int result = await session.CallAsync("MyContract");
