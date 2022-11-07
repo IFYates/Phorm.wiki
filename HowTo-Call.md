@@ -215,24 +215,26 @@ Implemented interface properties will be sent like other contract members:
 interface IMyContract : IPhormContract
 {
     int Id { get; }
-    string Value => "test";
+    public string Value => "test";
 }
 
 int result = await session.CallAsync<IMyContract>(new { Id = 123 });
 // SQL: EXEC [dbo].[usp_MyContract] @Id = 123, @Value = 'test'
 ```
 
-For more complex logic, methods can be used to provide additional values using the `CalculatedValueAttribute`:
+For more complex logic, method results can be included to provide additional values using `ContractMemberAttribute`:
 ```CSharp
 interface IMyContract : IPhormContract
 {
     int Id { get; }
 
-    [CalculatedValue]
+    [ContractMember]
     public string Value()
     {
         return "test2";
     }
+
+    public string OtherValue() => "test3"; // Methods are ignored by default
 }
 
 int result = await session.CallAsync<IMyContract>(new { Id = 123 });
