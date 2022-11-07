@@ -14,7 +14,7 @@
 
 Action contracts (no expected resultset) are invoked with the `Call` and `CallAsync` methods.
 
-All examples below use the `Call` syntax but are equally valid for `CallAsync`.
+All examples below use the `CallAsync` syntax but are equally valid for `Call`.
 
 # Contracts
 There are two ways to invoke an action contract:
@@ -25,7 +25,7 @@ There are two ways to invoke an action contract:
 This is not the preferred Pho/rm way, but it's possible to invoke an action contract by name without creting any additional code objects.
 
 ```CSharp
-int result = session.Call("MyContract");
+int result = await session.CallAsync("MyContract");
 // SQL: EXEC [dbo].[usp_MyContract]
 ```
 
@@ -40,7 +40,7 @@ interface IMyContract : IPhormContract
 
 The result is essentially the same:
 ```CSharp
-int result = session.Call<IMyContract>();
+int result = await session.CallAsync<IMyContract>();
 // SQL: EXEC [dbo].[usp_MyContract]
 ```
 
@@ -74,7 +74,7 @@ interface IMyContract : IPhormContract
 ## Anonymous
 Any object that completes the interface, including an anonymous one:
 ```CSharp
-int result = session.Call<IMyContract>(new { Arg1 = 99 });
+int result = await session.CallAsync<IMyContract>(new { Arg1 = 99 });
 // SQL: EXEC [dbo].[usp_MyContract] @Arg1 = 99
 ```
 
@@ -87,7 +87,7 @@ class MyContractImpl : IMyContract
     public string? Arg2 { get; set; }
 }
 
-int result = session.Call<IMyContract>(new MyContractImpl { Arg1 = 99 });
+int result = await session.CallAsync<IMyContract>(new MyContractImpl { Arg1 = 99 });
 // SQL: EXEC [dbo].[usp_MyContract] @Arg1 = 99
 ```
 
@@ -102,7 +102,7 @@ Note that omitting a required parameter or sending the wrong datatype will cause
 
 Combining both of the above sections, a truly ad hoc action contract call could look like:
 ```CSharp
-int result = session.Call("MyContract", new { Arg1 = 99 });
+int result = await session.CallAsync("MyContract", new { Arg1 = 99 });
 // SQL: EXEC [dbo].[usp_MyContract] @Arg1 = 99
 ```
 
@@ -117,57 +117,46 @@ AS
 RETURN 1
 ```
 ```CSharp
-interface IAction : IPhormContract
+interface IMyAction : IPhormContract
 {
     int Value { set; } // "set" means we expect an output value
 }
-class ActionEntity : IAction
+class ActionEntity : IMyAction
 {
     public int Value { get; set; }
 }
 
 var arg = new ActionEntity();
 
-int result = session.Call<IAction>(arg);
+int result = await session.CallAsync<IMyAction>(arg);
 // SQL: EXEC [dbo].[usp_Action] @Value OUTPUT
 // arg.Value will now be 99
 ```
 
-Contract members with both `get` and `set` will send the existing value:
+Contract members with both `get` and `set` will send the existing value and can be updated by the procedure:
 ```CSharp
-interface IAction : IPhormContract
+interface IMyAction : IPhormContract
 {
     int Value { get; set; }
 }
 
 var arg = new ActionEntity { Value = 50 };
 
-int result = session.Call<IAction>(arg);
+int result = await session.CallAsync<IMyAction>(arg);
 // SQL: EXEC [dbo].[usp_Action] @Value OUTPUT = 50
+// arg.Value.Value may no longer be 50
 ```
 
 Alternatively, an anonymous object can achieve the same using a `ContractMember` instance:
 ```CSharp
 var arg = new
 {
-    Value = ContractMember.Out<int>() // Use InOut to also send a value on Call
+    Value = ContractMember.Out<int>() // Use InOut to also send a value on CallAsync
 };
 
-int result = session.Call<IAction>(arg);
+int result = await session.CallAsync<IMyAction>(arg);
 // SQL: EXEC [dbo].[usp_Action] @Value OUTPUT
 // arg.Value.Value will now be 99
-```
-
-This same approach can be used to capture the return value in a property:
-```CSharp
-var arg = new
-{
-    Value = ContractMember.RetVal()
-};
-
-int result = session.Call<IAction>(arg);
-// SQL: EXEC [dbo].[usp_Action]
-// arg.Value.Value will be the same value as result
 ```
 
 # Member attributes
@@ -179,7 +168,7 @@ interface IMyContract : IPhormContract
     [IgnoreDataMember] string Value { get; }
 }
 
-int result = session.Call<IMyContract>(new { Id = 123, Value = "test" });
+int result = await session.CallAsync<IMyContract>(new { Id = 123, Value = "test" });
 // SQL: EXEC [dbo].[usp_MyContract] @Id = 123
 ```
 
@@ -191,24 +180,23 @@ interface IMyContract : IPhormContract
     int Id { get; }
 }
 
-int result = session.Call<IMyContract>(new { Id = 123 });
+int result = await session.CallAsync<IMyContract>(new { Id = 123 });
 // SQL: EXEC [dbo].[usp_MyContract] @NewId = 123
 ```
 
-TODO
 The `EmitDefaultValue` property (default `false`) can be set to force default values to be sent on the contract:
 ```CSharp
 interface IMyContract : IPhormContract
 {
     int Id { get; }
-    [DataMember(EmitDefaultValue = true)] string? Value { get; }
+    [DataMember(EmitDefaultValue = false)] string? Value1 { get; }
+    [DataMember(EmitDefaultValue = true)] string? Value2 { get; }
 }
 
-int result = session.Call<IMyContract>(new { Id = 123 });
-// SQL: EXEC [dbo].[usp_MyContract] @Id = 123, @Value = NULL
+int result = await session.CallAsync<IMyContract>(new { Id = 123 });
+// SQL: EXEC [dbo].[usp_MyContract] @Id = 123, @Value2 = NULL
 ```
 
-TODO
 Finally, the `IsRequired` property (default `false`) can be set to cause an exception if the contract is sent incomplete:
 ```CSharp
 interface IMyContract : IPhormContract
@@ -217,12 +205,11 @@ interface IMyContract : IPhormContract
     [DataMember(IsRequired = true)] string? Value { get; }
 }
 
-int result = session.Call<IMyContract>(new { Id = 123 });
+int result = await session.CallAsync<IMyContract>(new { Id = 123 });
 // MissingMemberException is thrown
 ```
 
 # Calculated members
-TODO
 Implemented interface properties will be sent like other contract members:
 ```CSharp
 interface IMyContract : IPhormContract
@@ -231,7 +218,7 @@ interface IMyContract : IPhormContract
     string Value => "test";
 }
 
-int result = session.Call<IMyContract>(new { Id = 123 });
+int result = await session.CallAsync<IMyContract>(new { Id = 123 });
 // SQL: EXEC [dbo].[usp_MyContract] @Id = 123, @Value = 'test'
 ```
 
@@ -248,6 +235,6 @@ interface IMyContract : IPhormContract
     }
 }
 
-int result = session.Call<IMyContract>(new { Id = 123 });
+int result = await session.CallAsync<IMyContract>(new { Id = 123 });
 // SQL: EXEC [dbo].[usp_MyContract] @Id = 123, @Value = 'test2'
 ```

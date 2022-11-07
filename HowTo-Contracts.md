@@ -24,7 +24,7 @@ class MyType3 { } // Will use [schema].[prefix_DbObject]
 
 ## Prefix
 The contract prefix used is based on the "object type" (assumed by use unless specified).  
-For example, all [`Call`](howto-call) and `From` uses are assumed to be `StoredProcedure` types, while [`Get`](howto-get) calls on the session will assume `Table`.
+For example, all [`Call`](howto-call) and `From` uses are assumed to be `StoredProcedure` types, while [`Get`](howto-get) calls on the session will assume `View`.
 
 ```CSharp
 IPhormSession session = phormConnectionProvider.GetSession();

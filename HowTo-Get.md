@@ -13,20 +13,18 @@
 
 Entities are retrieved from the datasource using one of the `Get`/`GetAsync` calls.
 
-All examples below use the `Get` syntax but are equally valid for `GetAsync`.
+All examples below use the `GetAsync` syntax but are equally valid for `Get`.
 
 # One or Many
-The call to `Get` will function based on whether a single entity is requested or an array of entities.
+The call to `GetAsync` will function based on whether a single entity is requested or an array of entities.
 
 ```CSharp
-TResult? entity = session.Get<TResult>(); // null or single instance
+TResult? entity = await session.GetAsync<TResult>(); // null or single instance
+
+TResult[] entities = await session.GetAsync<TResult[]>()!; // Always an array; empty or filled
 ```
 
-If the `StrictResultSize` property is `true`, a datasource result containing multiple entities on a `Get` call will throw `InvalidOperationException`.
-
-```CSharp
-TResult[] entities = session.Get<TResult[]>()!; // Always an array; empty or filled
-```
+If the `StrictResultSize` property is `true`, a datasource result containing multiple entities on a `GetAsync` call will throw `InvalidOperationException`.
 
 # Entity DTOs
 Any [Plain Old CLR Object](https://stackoverflow.com/questions/250001/poco-definition#250006) can be used as an entity DTO, including `record`s.
@@ -68,10 +66,10 @@ class Data
 // SQL: SELECT [Id] FROM [dbo].[Data]
 ```
 
-# Retrieve from table / view
-While this is not the preferred Pho/rm style, it is possible to go directly to the storage structures when retrieving.
+# Retrieve from contract
+The [recommended structures](ethos) to retrieve data using Pho/rm is through a separation between the "physical" storage structure (the table) and the entity DTO, using procedures or views.
 
-Assuming data structure of:
+Assuming data structure and matching database contracts of:
 ```SQL
 CREATE TABLE [dbo].[Data] (
     [Id] BIGINT NOT NULL PRIMARY KEY,
@@ -79,94 +77,57 @@ CREATE TABLE [dbo].[Data] (
     [Value] NVARCHAR(256) NULL
 )
 ```
-
-A matching entity DTO would like:
-```CSharp
-class Data
-{
-    public long Id { get; set; }
-    public string Key { get; set; }
-    public string Value { get; set; }
-}
+```SQL
+CREATE VIEW [dbo].[vw_Data] AS
+    SELECT [Id] AS [DataId], -- Aliasing can cover change of underlying structure
+            [Key],
+            [Value]
+        FROM [dbo].[Data]
 ```
-
-Usage of this DTO as a contract would then work as:
-```CSharp
-Data[] allData = session
-    .Get<Data[]>()!; // Get all objects from table
-// SQL: SELECT [Id], [Key], [Value] FROM [dbo].[Data]
-
-Data[] someData = session
-    .Get<Data[]>(new { Id = 1 })!; // Get all records matching the filter
-// SQL: SELECT [Id], [Key], [Value] FROM [dbo].[Data] WHERE [Id] = 1
-```
-
-To do the same via a view, the DTO must be decorated:
-```CSharp
-[PhormContract(Target = DbObjectType.View)]
-class Data
-{ } // Properties to take from the datasource
-```
-
-This will automatically apply the `ViewPrefix` to the object invoked:
-```CSharp
-Data[] allData = session.Get<Data[]>()!;
-// SQL: SELECT [Id], [Key], [Value] FROM [dbo].[vw_Data]
-```
-
-If the DTO has multiple sources, the same can be achieved via a separate contract:
-```CSharp
-class Data : IDataView
-{ } // Properties to take from the datasource
-
-[PhormContract(Name = "Data", Target = DbObjectType.View)]
-interface IDataView : IPhormContract
-{
-    // Arguments we can filter by
-    long Id { set; }
-    string Key { set; }
-    string Value { set; }
-}
-
-Data[] someData = session.From<IDataView>()
-    .Get<Data[]>()!;
-// SQL: SELECT [Id], [Key], [Value] FROM [dbo].[vw_Data]
-```
-
-# Retrieve from contract
-The style preferred by Pho/rm is to create a separation between the "physical" storage structure (the table) and the entity DTO using procedures.
-
 ```SQL
 CREATE PROCEDURE [dbo].[usp_GetAllDataItems]
 AS
     SET NOCOUNT ON
 
-    SELECT [Id] AS [DataId], -- Aliasing to cover change of underlying structure
-            [Key] AS [DataKey],
-            [Value] AS [DataValue]
+    SELECT [Id] AS [DataId], -- Aliasing can cover change of underlying structure
+            [Key],
+            [Value]
         FROM [dbo].[Data]
 
 RETURN 1
 ```
 
+The code contracts could look like:
 ```CSharp
 class Data : IGetAllDataItems
 {
     // Renaming contract result fields to cover change of entity DTO
-    [DataMember(Name = "DataId")]    public long Id { get; set; }
-    [DataMember(Name = "DataKey")]   public string Key { get; set; }
-    [DataMember(Name = "DataValue")] public string Value { get; set; }
+    [DataMember(Name = "DataId")] public long Id { get; set; }
+    [DataMember] public string Key { get; set; }
+    [DataMember] public string? Value { get; set; }
 }
 interface IGetAllDataItems : IPhormContract
 {
     // No parameters
 }
-
-Data[] allData = session.From<IGetAllDataItems>().Get<Data[]>()!;
-// SQL: EXEC [dbo].[usp_GetAllDataItems]
 ```
 
-We can also provide complicated filter logic using contract arguments:
+Data can then be retrieved from either contract:
+```CSharp
+Data[] allData = await session
+    .GetAsync<Data[]>()!; // Get all objects from view
+// SQL: SELECT [DataId], [Key], [Value] FROM [dbo].[vw_Data]
+
+Data[] allData = await session.From<IGetAllDataItems>()
+    .GetAsync<Data[]>()!; // Get all objects from procedure
+// SQL: EXEC [dbo].[usp_GetAllDataItems]
+```
+Note the use of `ViewPrefix` and `ProcedurePrefix`.
+
+## Procedure arguments
+When using procedures, all of the ["call" contract](HowTo-Call) logic applies (output, return, etc.).
+
+For example, we can provide complicated filters logic using contract arguments:
 ```SQL
 CREATE PROCEDURE [dbo].[usp_GetDataItems]
     @Key NVARCHAR(50) = NULL
@@ -180,26 +141,83 @@ AS
 RETURN 1
 ```
 
+Including all possible arguments in the contract interface:
 ```CSharp
-class Data : IGetDataItems
+interface IGetDataItems : IPhormContract
+{
+    string Key { get; } // Value being sent as parameter
+}
+```
+
+And specifying them on use:
+```CSharp
+Data[] someData = await session.From<IGetDataItems>(new { Key = "Key%" })
+    .GetAsync<Data[]>()!;
+// SQL: EXEC [dbo].[usp_GetDataItems] @Key = 'Key%'
+```
+
+The `From` argument accepts the same options as for [action contracts](howto-call).
+
+## View filters
+Basic filtering is possible on views:
+```CSharp
+Data[] someData = await session
+    .GetAsync<Data[]>(new { Id = 1 })!; // Get all view records matching the filter
+// SQL: SELECT [DataId], [Key], [Value] FROM [dbo].[vw_Data] WHERE [Id] = 1
+```
+
+# Retrieve from table / view
+While this is not the preferred Pho/rm style, it is possible to go directly to the storage structures when retrieving.  
+Though, this will strongly-couples the DTO structure to the storage structure.
+
+If this is for every use, the DTO will need to be decorated explicitly:
+```CSharp
+[PhormContract(Name = "Data", Target = DbObjectType.Table)]
+class DataFromTable
 {
     public long Id { get; set; }
     public string Key { get; set; }
     public string Value { get; set; }
 }
-interface IGetDataItems : IPhormContract
-{
-    string Key { get; } // Value being sent as parameter
-}
-
-Data[] someData = session.From<IGetDataItems>(new { Key = "Key%" })
-    .Get<Data[]>()!;
-// SQL: EXEC [dbo].[usp_GetDataItems] @Key = 'Key%'
 ```
 
-The `From` argument accepts the same options    as for [action contracts](howto-call).
+Usage of this DTO as a contract would then work as:
+```CSharp
+DataFromTable[] allData = await session
+    .GetAsync<DataFromTable[]>()!; // Get all objects from table
+// SQL: SELECT [Id], [Key], [Value] FROM [dbo].[Data]
+```
 
-## Output and return
+Basic filtering is also possible:
+```CSharp
+Data[] someData = await session
+    .GetAsync<Data[]>(new { Id = 1 })!; // Get all records matching the filter
+// SQL: SELECT [Id], [Key], [Value] FROM [dbo].[Data] WHERE [Id] = 1
+```
+
+If the DTO has multiple sources, separate contracts can be defined for controlling the source:
+```CSharp
+class SomeData : IAltDataStructure
+{
+    // Properties to take from the result
+    public long Id { get; set; }
+    public string Key { get; set; }
+    public string Value { get; set; }
+}
+
+[PhormContract(Name = "Data", Target = DbObjectType.Table)]
+interface IAltDataStructure : IPhormContract
+{
+    // Arguments we can filter by
+    string Key { set; }
+}
+
+SomeData[] someData = await session.From<IAltDataStructure>()
+    .GetAsync<SomeData[]>(/* optional filter */)!;
+// SQL: SELECT [Id], [Key], [Value] FROM [dbo].[Data]
+```
+
+# Output and return
 The steps for [handling contract output and returns](howto-call#output) is the same as for action contracts.
 
 # Resultsets
@@ -236,6 +254,8 @@ RETURN 1
 
 The entities for this would look as such:
 ```CSharp
+record Child(long Id, long ParentId, string Name);
+
 record Parent(long Id, string Name)
 {
     // Match the first additional resultset using the ChildrenSelector property
@@ -244,27 +264,28 @@ record Parent(long Id, string Name)
     public static IRecordMatcher ChildrenSelector { get; }
         = new RecordMatcher<Parent, Child>((p, c) => c.ParentId == p.Id); // Match children by parent id
 }
-
-record Child(long Id, long ParentId, string Name);
 ```
 
-Retrieving this data would follow the normal pattern:
+Retrieving this data from the procedure does not change:
 ```CSharp
 interface IGetParentsAndChildren : IPhormContract
 {
 }
 
-Parent[] allItems = session.From<IGetParentsAndChildren>().Get<Parent[]>()!;
+Parent[] allItems = await session.From<IGetParentsAndChildren>()
+    .GetAsync<Parent[]>()!;
 // SQL: EXEC [dbo].[usp_GetParentsAndChildren]
 ```
 
+Each instance of `Parent` will now contain a `Children` value containing all instances of `Child` that passed the `ChildrenSelector` predicate.
+
 Note that each record can only be matched to one parent entity. It is expected that the matching logic accurately represents a one-to-many relationship.
-Also, no error or event will occur if a resultset is defined in the entity but missing from the retrieve.
+Also, no error or event will occur if a resultset is defined in the entity but missing from the retrieve, or vice versa.
 
 # GenSpec
 Pho/rm supports the "Generalised-Specialised" pattern, providing some polymorphism ability with entities and resultsets.
 
-**Note:** Additional resultsets are not currently supported for GenSpec results.
+**Note:** [Additional resultsets](#resultsets) are not currently supported for GenSpec results due to confusing syntax and structure.
 
 While Pho/rm is only interested in the shape returned by the procedure, the easiest way to model a Gen-Spec structure is using one-to-one relationships between tables:
 ```SQL
@@ -285,7 +306,7 @@ CREATE TABLE [Faculty] (
 )
 ```
 
-Returning a `UNION` of all rows provides the resultset structure needed:
+Returning a `UNION` of all rows with a distinguishing column provides the resultset structure needed:
 ```SQL
 CREATE PROCEDURE [usp_GetEveryone]
 AS
@@ -321,10 +342,10 @@ The `PhormSpecOfAttribute` declarations define which property and value to match
 
 Note that if there are multiple active DTOs with the same selector information, the first one mapped will be used.
 
-The use of `Get` will then expect a `GenSpec<>` definition starting with the base generalised type and the list of expected specialised types:
+The use of `GetAsync` will then expect a `GenSpec<>` definition starting with the base generalised type and the list of expected specialised types:
 ```CSharp
-var results = session.From("GetEveryone")
-    .Get<GenSpec<PersonGen, Student, Faculty>>()!;
+var results = await session.From("GetEveryone")
+    .GetAsync<GenSpec<PersonGen, Student, Faculty>>()!;
 // SQL: EXEC [dbo].[usp_GetEveryone]
 
 // Choosing which types to use
@@ -333,10 +354,29 @@ IEnumerable<Student> students = results.OfType<Student>();
 IEnumerable<Faculty> faculty = results.OfType<Faculty>();
 ```
 
-Note that `Get<GenSpec<...>>` can be safely assumed to never return `null` with the `!` decorator.
+Note that `GetAsync<GenSpec<...>>` can be safely assumed to never return `null` with the `!` decorator.
 
 If the results contain a record that doesn't match any condition (e.g., a `TypeId` of `3` in the above example), these will be available as the base type if it is not `abstract`, otherwise they will be excluded.
 
 # Additional information
-logs
-result
+## Return value
+Unlike ["call" contracts](HowTo-Call), the return value is not the result of the `Get`/`GetAsync` method and must be accessed using the `ContractMember` syntax:
+
+```CSharp
+var arg = new
+{
+    Return = ContractMember.RetVal()
+};
+
+Data[] allData = await session.From<IGetAllDataItems>(arg)
+    .GetAsync<Data[]>()!;
+// SQL: EXEC [dbo].[usp_Action]
+// arg.Return.Value will be the same value as "result"
+```
+
+**Note:** Since the default will be `0` if omitted, the same as non-execution, it is recommended to use a standard non-`0` value for success (e.g., `1`) for actions that are not returning a meaningful result value, so that it can still be tested for success.
+
+Use negative results to return unique errors/validation failures per stored procedure.
+
+## Logs
+Procedures can also output useful [logs](HowTo-Events#Logs) to help track or diagnose behaviour.
