@@ -90,21 +90,21 @@ To define your own input/output transformers, you must define a new "transphorm"
 
 In this example, we'll simply force text sent to storage to be in uppercase but always used as lowercase:
 ```CSharp
-public class MyTransformer : AbstractTransphormAttribute
+public class CaseTransformer : AbstractTransphormAttribute
 {
     // Uppercase in storage, but we want lowercase in the business layer
-    public override object? FromDatasource(Type type, object? data)
+    public override object? FromDatasource(Type type, object? data, object? context)
     {
         if (type != typeof(string))
         {
-            return null; // Invalid property for this transformation
+            return null; // Invalid value for this transformation
         }
 
         return data?.ToString().ToLower();
     }
 
     // Lowercase in the business layer, but we want to store uppercase
-    public override object? ToDatasource(object? data)
+    public override object? ToDatasource(object? data, object? context)
     {
         return data?.ToString().ToUpper();
     }
@@ -115,12 +115,12 @@ This can then be used on any contract member:
 ```CSharp
 class MyEntity
 {
-    [MyTransformer] public string Text { get; set; } // Lowercase from storage
+    [CaseTransformer] public string Text { get; set; } // Lowercase from storage
 }
 
 interface IMyEntityContract : IPhormContract
 {
-    [MyTransformer] string Text { get; } // Uppercase to storage
+    [CaseTransformer] string Text { get; } // Uppercase to storage
 }
 ```
 
@@ -138,27 +138,26 @@ interface IRecord_UpdateData
 }
 ```
 
-These properties will be processed using the relevant `IEncryptor` instance, based on the registered provider:
+These properties will be processed using the relevant `IEncryptor` instance, based on the registered provider's handling of the `DataClassification` value:
 ```CSharp
 class MyEncryptionProvider : IEncryptionProvider
 {
-    public IEncryptor GetInstance(string dataClassification) => new MyEncryptor() { DataClassification = dataClassification };
+    public IEncryptor GetInstance(string dataClassification) => new MyEncryptor();
 }
 
 class MyEncryptor : IEncryptor
 {
-    public string DataClassification { get; init; }
     public byte[] Authenticator { get; set; }
-    public byte[] InitialVector { get; init; }
-
-    public byte[] Encrypt(byte[] data)
-    {
-        // TODO: encrypt data using this state
-    }
+    public byte[] InitialVector { get; }
 
     public byte[] Decrypt(byte[] data)
     {
         // TODO: decrypt data using this state
+    }
+
+    public byte[] Encrypt(byte[] value)
+    {
+        // TODO: encrypt value using this state
     }
 }
 
