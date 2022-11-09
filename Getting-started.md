@@ -41,8 +41,8 @@ RETURN 1 -- Success; See "Retrieving entities"
 ## 2. Pho/rm configuration
 We must set up the connection somewhere in bootstrap of the application (assuming a [DI framework](howto-di)):
 ```CSharp
-IPhormDbConnectionProvider phormConnectionProvider = new SqlConnectionProvider(mySqlConnectionString);
-diContainer.Register<IPhormDbConnectionProvider>(phormConnectionProvider);
+IPhormSession phormSession = new SqlPhormSession(mySqlConnectionString);
+diContainer.Register<IPhormSession>(phormSession);
 ```
 
 ## 3. Entity DTO with action contracts
@@ -69,7 +69,7 @@ public interface ICreateDataItem : IPhormContract
 ## 4. Logic implementation
 Probably in a repository:
 ```CSharp
-IPhormSession session = phormConnectionProvider.GetSession();
+IPhormSession session = diContainer.GetInstance<IPhormSession>();
 
 Data newItem = new Data
 {

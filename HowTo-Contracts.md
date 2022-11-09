@@ -27,7 +27,7 @@ The contract prefix used is based on the "object type" (assumed by use unless sp
 For example, all [`Call`](howto-call) and `From` uses are assumed to be `StoredProcedure` types, while [`Get`](howto-get) calls on the session will assume `View`.
 
 ```CSharp
-IPhormSession session = phormConnectionProvider.GetSession();
+IPhormSession session = diContainer.GetInstance<IPhormSession>();
 session.ProcedurePrefix = "sp_";
 
 int result = session.Call<IMyType2>();

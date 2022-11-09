@@ -8,11 +8,11 @@ using Microsoft.Extensions.Hosting;
 
 using IHost host = Host.CreateDefaultBuilder(args)
     .ConfigureServices((_, services) =>
-        services.AddSingleton<IPhormDbConnectionProvider>(new SqlConnectionProvider(sqlConnectionString))
+        services.AddSingleton<IPhormSession>(new SqlPhormSession(sqlConnectionString))
         services.AddTransient<IPhormSession, SqlPhormSession>()
     ).Build();
 
 // Uses
-IPhormSession session = host.Services.ServiceProvider.GetRequiredService<IPhormSession>();
-IPhormSession session = host.Services.ServiceProvider.GetRequiredService<IPhormDbConnectionProvider>().GetSession("context");
+IPhormSession session1 = host.Services.ServiceProvider.GetRequiredService<IPhormSession>();
+IPhormSession session2 = session1.SetConnectionName("context");
 ```

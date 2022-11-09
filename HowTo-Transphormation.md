@@ -1,4 +1,4 @@
-**Content**
+**Contents**
 - [JSON](#json)
 - [Enums](#enums)
 - [Custom transformations](#custom-transformations)
