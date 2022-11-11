@@ -2,18 +2,19 @@
 - [JSON](#json)
 - [Enums](#enums)
 - [Custom transformations](#custom-transformations)
+  - [Dynamic property removal](#dynamic-property-removal)
 - [Encryption](#encryption)
 
 ---
 
 Pho/rm supports extension decoration for transforming data to/from the datasource.
 
-By default, [JSON](#json) and [enum](#enums) transformations are included.
+By default, [JSON](#json) and [enum](#enums) "transphormations" are included.
 
 # JSON
-Pho/rm currently uses [Newtonsoft JSON.NET](TODO) for JSON serialisation and deserialisation for properties marked with the `JsonValueAttribute`, due to the more flexible support for handling a given type.
+The `JsonValueAttribute` current implementation uses [Newtonsoft JSON.NET](https://www.newtonsoft.com/json) for JSON serialisation and deserialisation, due to the low requirement for additional object scaffolding.
 
-This will be reviewed regularly until [System.Text.Json](TODO) is a viable alternative, or the concensus is to remove native JSON support.
+This will be reviewed regularly until [System.Text.Json](https://learn.microsoft.com/en-us/dotnet/api/system.text.json) is the preferred implementation, or the concensus is to remove native JSON support.
 
 Sending as an action parameter:
 ```CSharp
@@ -35,14 +36,14 @@ int result = session.Call<IMyActionContract>(arg);
 Receiving from a result:
 ```SQL
 CREATE TABLE [dbo].[Entity] (
-    [Data] NVARCHAR(MAX) NOT NULL
+    [Data] NVARCHAR(MAX) NOT NULL -- Suggest NVARCHAR(MAX) for JSON data
 )
 
 INSERT INTO [dbo].[Entity] ([Data])
     SELECT '{ "Value1": "some text", "Value2": 12345 }'
 ```
 ```CSharp
-
+[PhormContract(Target = DbObjectType.Table)]
 record Entity([property: JsonValue] MyData Data);
 
 var result = session.Get<Entity>();
@@ -90,7 +91,7 @@ To define your own input/output transformers, you must define a new "transphorm"
 
 In this example, we'll simply force text sent to storage to be in uppercase but always used as lowercase:
 ```CSharp
-public class CaseTransformer : AbstractTransphormAttribute
+public class CaseTransformerAttribute : AbstractTransphormAttribute
 {
     // Uppercase in storage, but we want lowercase in the business layer
     public override object? FromDatasource(Type type, object? data, object? context)
@@ -122,6 +123,35 @@ interface IMyEntityContract : IPhormContract
 {
     [CaseTransformer] string Text { get; } // Uppercase to storage
 }
+```
+
+Only one transformation is possible per property, and there is no enforcement that DTOs and contracts apply the same transformations to properties.
+
+## Dynamic property removal
+If your transformation logic needs to ignore the property as though it were not a member of the contract, you can return the `IgnoreDataMemberAttribute` (type or instance).
+
+```CSharp
+public class IgnoreNegativeAttribute : AbstractTransphormAttribute
+{
+    public override object? FromDatasource(Type type, object? data, object? context)
+        => data as int i && i >= 0 ? i : typeof(IgnoreDataMemberAttribute);
+    public override object? ToDatasource(object? data, object? context)
+        => data as int i && i >= 0 ? i : new IgnoreDataMemberAttribute();
+}
+
+class MyEntity
+{
+    [IgnoreNegative] public int Number { get; set; }
+}
+interface IMyEntityContract : IPhormContract
+{
+    [IgnoreNegative] int Number { get; }
+}
+
+MyEntity data = session.From<IMyEntityContract>(new { Number = -1 })
+    .Get<MyEntity>();
+// SQL: EXEC [schema].[usp_MyEntityContract] -- NOTE: no @Number parameter
+// A negative 'Number' value in the resultset will be treated the same as the column not being returned (different to receiving a '0' value)
 ```
 
 # Encryption
@@ -165,4 +195,25 @@ class MyEncryptor : IEncryptor
 IFY.Phorm.GlobalSettings.EncryptionProvider = new MyEncryptionProvider();
 ```
 
-Currently, the encryption framework supports properties with type `byte`, `byte[]`, `char`, `DateTime`, `decimal`, `double`, `float`, `Guid`, `int`, `long`, `short`, or `string`. Any other property type will throw an `InvalidCastException`.
+Currently, the encryption framework supports properties with type `byte`, `byte[]`, `char`, `DateOnly`, `DateTime`, `decimal`, `double`, `float`, `Guid`, `int`, `long`, `short`, or `string`. Any other property type will throw an `InvalidCastException`.
+
+Encryption and transformations can be combined and will work as expected:
+```CSharp
+class MyEntity
+{
+    long Id { get; }
+
+    // Decrypts from storage and then converts to lowercase
+    [SecureValue("DataClassification", nameof(Id)), CaseTransformer]
+    public string Text { get; set; }
+}
+
+interface IMyEntityContract : IPhormContract
+{
+    long Id { get; }
+
+    // Converts to uppercase and then encrypts to storage
+    [SecureValue("DataClassification", nameof(Id)), CaseTransformer]
+    string Text { get; }
+}
+```
