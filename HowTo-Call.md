@@ -9,6 +9,7 @@
 - [Output](#output)
 - [Member attributes](#member-attributes)
 - [Calculated members](#calculated-members)
+- [Datatype mappings](#datatype-mappings)
 
 ---
 
@@ -262,3 +263,18 @@ When using anonymous objects, the value can be supplied like a normal property:
 int result = await session.CallAsync<IMyContract>(new { Id = 123, Value = "new test" });
 // SQL: EXEC [dbo].[usp_MyContract] @Id = 123, @Value = 'new test'
 ```
+
+# Datatype mappings
+Pho/rm will attempt to send the following types based on property type:
+
+C# Type|MS SQL Type
+-|-
+`byte[x]`|`BINARY(x)`
+`DateOnly`|`DATE`
+`DataTime`|`DATETIME2`
+`Guid`|`UNIQUEIDENTIFIER`
+[enum*](HowTo-Transphormation.md#enums)|`INT` / `VARCHAR(x)`
+
+All other types automatically handled by provider.
+
+Note that most RDBMS implementations will gracefully handle type differences where possible.

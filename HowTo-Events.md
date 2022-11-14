@@ -1,7 +1,30 @@
+**Contents**
+- [Events](#events)
+	- [Connected](#connected)
+	- [CommandExecuting](#commandexecuting)
+	- [CommandExecuted](#commandexecuted)
+	- [ConsoleMessage](#consolemessage)
+	- [UnexpectedRecordColumn](#unexpectedrecordcolumn)
+	- [UnresolvedContractMember](#unresolvedcontractmember)
+- [Logs](#logs)
+	- [Errors](#errors)
+
+---
+
 # Events
 Pho/rm invokes various events to expose internal activity.
 
 Each of those can be subscribed to at the session or global level.
+
+## Connected
+```CSharp
+// Subscribe
+session.Connected += onConnected;
+IFY.Phorm.Events.Connected += onConnected;
+
+// Fires when a connection has been created (before CommandExecuting)
+int result = session.Call<IAction>(); // Will only fire if the session was not already in use
+```
 
 ## CommandExecuting
 ```CSharp
@@ -50,7 +73,7 @@ Entity[] data = session.Get<Entity[]>()!;
 session.UnresolvedContractMember += onUnresolvedContractMember;
 IFY.Phorm.Events.UnresolvedContractMember += onUnresolvedContractMember;
 
-// Fires when some Entity members are returned in the result columns
+// Fires when some Entity members are not returned in the result columns
 Entity[] data = session.Get<Entity[]>()!;
 ```
 
@@ -67,7 +90,7 @@ AS
 RETURN 1
 ```
 
-Calling this contract will fire the following [console events](#console-events):
+Calling this contract will fire the following [console events](#consolemessage):
 
 Source|Message|Level|IsError
 -|-|-|-
@@ -77,7 +100,7 @@ Source|Message|Level|IsError
 `dbo.usp_PrintLogs @ 7`|`Finish`|`0`|`false`
 
 ## Errors
-Errors thrown by SQL contracts are treated the same as logs, except with the `IsError` property set to `true`:
+Unhandled errors thrown in SQL will fail the execution with an appropriate `Exception`:
 ```SQL
 CREATE PROCEDURE [dbo].[usp_ThrowError]
 AS
@@ -88,7 +111,23 @@ AS
 RETURN 1
 ```
 
-Calling this contract will fire the following [console events](#console-events):
+Calling this contract using `SqlPhormSession` can be caught as such:
+```CSharp
+try {
+	res = session.Call("ThrowError");
+} catch (SqlException ex) {
+	// Handle exception
+	// ex.Message == "Divide by zero error encountered."
+}
+```
+
+To reduce the need for exception handling in multiple places, the `ExceptionsAsConsoleMessage` setting can be set to `true`, causing errors thrown by SQL contracts to treated the same as logs, except with the `IsError` property set to `true`:
+```CSharp
+session.ExceptionsAsConsoleMessage = true;
+IFY.Phorm.GlobalSettings.ExceptionsAsConsoleMessage = true;
+```
+
+Calling the contract again will now fire the following [console events](#consolemessage):
 
 Source|Message|Level|IsError
 -|-|-|-
