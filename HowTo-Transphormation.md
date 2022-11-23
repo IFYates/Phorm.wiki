@@ -172,12 +172,13 @@ These properties will be processed using the relevant `IEncryptor` instance, bas
 ```CSharp
 class MyEncryptionProvider : IEncryptionProvider
 {
-    public IEncryptor GetInstance(string dataClassification) => new MyEncryptor();
+    public IEncryptor GetDecryptor(string dataClassification, byte[] data) => new MyEncryptor();
+    public IEncryptor GetEncryptor(string dataClassification) => new MyEncryptor();
 }
 
 class MyEncryptor : IEncryptor
 {
-    public byte[] Authenticator { get; set; }
+    public byte[] Authenticator { get; set; } // Provided by framework, as needed
     public byte[] InitialVector { get; }
 
     public byte[] Decrypt(byte[] data)
