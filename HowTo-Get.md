@@ -2,12 +2,17 @@
 - [One or Many](#one-or-many)
 - [Entity DTOs](#entity-dtos)
   - [Member attributes](#member-attributes)
-- [Retrieve from table / view](#retrieve-from-table--view)
 - [Retrieve from contract](#retrieve-from-contract)
-  - [Output and return](#output-and-return)
+  - [Procedure arguments](#procedure-arguments)
+  - [Direct filters](#direct-filters)
+  - [Resultset filters](#resultset-filters)
+- [Retrieve from table / view](#retrieve-from-table--view)
+- [Output and return](#output-and-return)
 - [Resultsets](#resultsets)
 - [GenSpec](#genspec)
 - [Additional information](#additional-information)
+  - [Return value](#return-value)
+  - [Logs](#logs)
 
 ---
 
@@ -21,10 +26,15 @@ The call to `GetAsync` will function based on whether a single entity is request
 ```CSharp
 TResult? entity = await session.GetAsync<TResult>(); // null or single instance
 
-TResult[] entities = await session.GetAsync<TResult[]>()!; // Always an array; empty or filled
+// Always an enumerable list instance; empty or filled
+TResult[] entities = await session.GetAsync<TResult[]>()!;
+IEnumerable<TResult> entities = await session.GetAsync<IEnumerable<TResult>>()!;
+ICollection<TResult> entities = await session.GetAsync<ICollection<TResult>>()!;
 ```
 
-If the `StrictResultSize` property is `true`, a datasource result containing multiple entities on a `GetAsync` call will throw `InvalidOperationException`.
+If the `StrictResultSize` property is `true`, a datasource result containing multiple entities on a `GetAsync<TResult>` call will throw `InvalidOperationException`.
+
+**Note:** When using `IEnumerable<TResult>` or `ICollection<TResult>`, property resolution happens latently, only as required. Using subsequent resultsets will always evaluate these immediately.
 
 # Entity DTOs
 Any [Plain Old CLR Object](https://stackoverflow.com/questions/250001/poco-definition#250006) can be used as an entity DTO, including `record`s.
@@ -158,13 +168,26 @@ Data[] someData = await session.From<IGetDataItems>(new { Key = "Key%" })
 
 The `From` argument accepts the same options as for [action contracts](howto-call).
 
-## View filters
-Basic filtering is possible on views:
+## Direct filters
+Basic filtering is possible on views and tables:
 ```CSharp
 Data[] someData = await session
-    .GetAsync<Data[]>(new { Id = 1 })!; // Get all view records matching the filter
+    .GetAsync<Data[]>(new { Id = 1 })!; // Get all records matching the filter
 // SQL: SELECT [DataId], [Key], [Value] FROM [dbo].[vw_Data] WHERE [Id] = 1
 ```
+
+## Resultset filters
+Complex filtering is possible on any resultset:
+```CSharp
+IEnumerable<Data> someData = await session
+    .From<Data[]>() // Read from table/view
+    .Where<Data>(e => e.Id >= 1) // Get all entities matching filter
+    .GetAllAsync();
+```
+
+Using this syntax, only the properties used in the predicate are resolved unless the predicate passes, allowing for efficiency saving with complex entities.
+
+Note that, while [transformed and secure](HowTo-Transphormation) properties can be referenced, this may result in them trying to use properties that have not yet been resolved.
 
 # Retrieve from table / view
 While this is not the preferred Pho/rm style, it is possible to go directly to the storage structures when retrieving.  

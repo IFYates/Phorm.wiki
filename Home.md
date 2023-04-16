@@ -28,5 +28,4 @@ Libraries marked "native" are included in the official Pho/rm repository.
 # Framework support
 Version|Build framework|Test framework|Notable feature differences
 -|-|-|-
-**Pho/rm v1.x**|.NET Standard 2.1+|.NET Core 3.0|None
-**Pho/rm v2.x**|.NET 6.0|.NET 6.0|None
+**Pho/rm v1.x**|.NET Standard 2.1, .NET 6.0|.NET Core 3.1, .NET 6.0, .NET 7.0|None
