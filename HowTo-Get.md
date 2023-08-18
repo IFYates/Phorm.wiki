@@ -305,6 +305,27 @@ Each instance of `Parent` will now contain a `Children` value containing all ins
 Note that each record can only be matched to one parent entity. It is expected that the matching logic accurately represents a one-to-many relationship.
 Also, no error or event will occur if a resultset is defined in the entity but missing from the retrieve, or vice versa.
 
+If the result of the selector is expected to be a single entity, the target property does not need to be an array, but be aware that an exception will be thrown if multiple children are matched:
+```cs
+record Parent(long Id, string Name)
+{
+    // Match the first additional resultset using the ChildrenSelector property
+    [Resultset(0, nameof(ChildSelector))]
+    public Child? Child { get; set; }
+    public static RecordMatcher<Parent, Child> ChildSelector { get; } = new((p, c) => c.ParentId == p.Id); // Match single child by parent id
+}
+```
+
+Finally, if there is no need to filter the resultset, the selector property is not required. All instances of `Parent` will contain a copy of the full additional resultset.
+```cs
+record Parent(long Id, string Name)
+{
+    // Match all Child items in first additional resultset
+    [Resultset(0)]
+    public Child[] Children { get; set; } = Array.Empty<Child>();
+}
+```
+
 # GenSpec
 Pho/rm supports the "Generalised-Specialised" pattern, providing some polymorphism ability with entities and resultsets.
 
