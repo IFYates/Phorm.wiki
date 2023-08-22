@@ -189,9 +189,9 @@ Using this syntax, only the properties used in the predicate are resolved unless
 
 Note that, while [transformed and secure](HowTo-Transphormation) properties can be referenced, this may result in them trying to use properties that have not yet been resolved.
 
-# Retrieve from table / view
-While this is not the preferred Pho/rm style, it is possible to go directly to the storage structures when retrieving.  
-Though, this will strongly-couples the DTO structure to the storage structure.
+# Retrieve from table
+While this is not the preferred Pho/rm style, it is possible to go directly to the table when retrieving.  
+Though, this will strongly-couple the DTO structure to the table structure, making the interfaces more fragile to structural changes.
 
 If this is for every use, the DTO will need to be decorated explicitly:
 ```CSharp
