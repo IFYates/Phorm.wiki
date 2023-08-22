@@ -6,7 +6,7 @@
   - [Procedure arguments](#procedure-arguments)
   - [Direct filters](#direct-filters)
   - [Resultset filters](#resultset-filters)
-- [Retrieve from table / view](#retrieve-from-table--view)
+- [Retrieve from table](#retrieve-from-table)
 - [Output and return](#output-and-return)
 - [Resultsets](#resultsets)
 - [GenSpec](#genspec)
