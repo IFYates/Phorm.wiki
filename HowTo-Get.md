@@ -77,7 +77,7 @@ class Data
 ```
 
 # Retrieve from contract
-The [recommended structures](ethos) to retrieve data using Pho/rm is through a separation between the "physical" storage structure (the table) and the entity DTO, using procedures or views.
+The [recommended approach](ethos) to retrieve data using Pho/rm is through a separation between the "physical" storage structure (the table) and the entity DTO, using procedures or views (contracts).
 
 Assuming data structure and matching database contracts of:
 ```SQL
@@ -132,7 +132,9 @@ Data[] allData = await session.From<IGetAllDataItems>()
     .GetAsync<Data[]>()!; // Get all objects from procedure
 // SQL: EXEC [dbo].[usp_GetAllDataItems]
 ```
-Note the use of `ViewPrefix` and `ProcedurePrefix`.
+Note the application of [`ViewPrefix` and `ProcedurePrefix`](/HowTo-Contracts.md#prefix).
+
+Given this contract is a pure "Get" (no side-effects), the [ReadOnly intent](/HowTo-Contracts.md#connection-intent) could also be applied.
 
 ## Procedure arguments
 When using procedures, all of the ["call" contract](HowTo-Call) logic applies (output, return, etc.).

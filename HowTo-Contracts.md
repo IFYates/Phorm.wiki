@@ -12,7 +12,7 @@ The referenced pages go in to detailed examples of how to use each type of contr
 Pho/rm will automatically attempt to resolve the default schema (namespace) for a datasource on connection.  
 This value can be set specifically on each contract by using the `Namespace` property on a `DataMemberAttribute` or `PhormContractAttribute`.
 
-Unless specified using the `Name` property of a `DataContractAttr` or `PhormContractAttribute`, the name of the given type will be used, with the leading `I` of an interface omitted.
+Unless specified using the `Name` property of a `DataContractAttribute` or `PhormContractAttribute`, the name of the given type will be used, with the leading `I` of an interface omitted.
 
 ```CSharp
 class MyType1 { } // Will use [default-schema].[prefix_MyType1]
@@ -32,4 +32,14 @@ session.ProcedurePrefix = "sp_";
 
 int result = session.Call<IMyType2>();
 // SQL: EXEC [default-schema].[sp_MyType2]
+```
+
+# Connection intent
+> Introduced in v2.1
+
+If the contract is performing a read-only operation (e.g., a pure "Get"), use the `ReadOnly` property of the `PhormContractAttribute` to signal your intent and make potential use of a read-only database connection.
+
+```CSharp
+[PhormContract(ReadOnly = true)]
+interface MyGetContract { }
 ```
