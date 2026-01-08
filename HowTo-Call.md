@@ -271,7 +271,7 @@ C# Type|MS SQL Type
 -|-
 `byte[x]`|`BINARY(x)`
 `DateOnly`|`DATE`
-`DataTime`|`DATETIME2`
+`DateTime`|`DATETIME2`
 `Guid`|`UNIQUEIDENTIFIER`
 [enum*](HowTo-Transphormation.md#enums)|`INT` / `VARCHAR(x)`
 

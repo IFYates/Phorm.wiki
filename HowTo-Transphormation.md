@@ -3,13 +3,15 @@
 - [Enums](#enums)
 - [Custom transformations](#custom-transformations)
   - [Dynamic property removal](#dynamic-property-removal)
-- [Encryption](#encryption)
 
 ---
 
 Pho/rm supports extension decoration for transforming data to/from the datasource.
 
 By default, [JSON](#json) and [enum](#enums) "transphormations" are included.
+
+> **NOTE:** Transphormation attributes cannot be applied to `record` primary constructor parameters.  
+> The transformed member must be implemented as an `init` or `set` property.
 
 # JSON
 The `JsonValueAttribute` current implementation uses [Newtonsoft JSON.NET](https://www.newtonsoft.com/json) for JSON serialisation and deserialisation, due to the low requirement for additional object scaffolding.
@@ -44,7 +46,11 @@ INSERT INTO [dbo].[Entity] ([Data])
 ```
 ```CSharp
 [PhormContract(Target = DbObjectType.Table)]
-record Entity([property: JsonValue] MyData Data);
+record Entity
+{
+    [JsonValue]
+    public MyData Data { get; set; }
+}
 
 var result = session.Get<Entity>();
 // SQL: SELECT [Data] FROM [dbo].[Entity]
@@ -68,7 +74,7 @@ enum MyState
 }
 
 // Get will implicitly support receiving a numeric value (1, 2, 3) or string of "State1", "State2", or "State3" (but not "StateX")
-record Record (long Id, MyState State);
+record Record(long Id, MyState State);
 
 // Call using this contract will send the string equivalent ("State1", "State2", "State3")
 interface IRecord_UpdateState : IPhormContract
@@ -130,6 +136,8 @@ Only one transformation is possible per property, and there is no enforcement th
 ## Dynamic property removal
 If your transformation logic needs to ignore the property as though it were not a member of the contract, you can return the `IgnoreDataMemberAttribute` (type or instance).
 
+This allows for removing parameters before they are sent to a contract or for ignoring a result field.
+
 ```CSharp
 public class IgnoreNegativeAttribute : AbstractTransphormAttribute
 {
@@ -151,70 +159,5 @@ interface IMyEntityContract : IPhormContract
 MyEntity data = session.From<IMyEntityContract>(new { Number = -1 })
     .Get<MyEntity>();
 // SQL: EXEC [schema].[usp_MyEntityContract] -- NOTE: no @Number parameter
-// A negative 'Number' value in the resultset will be treated the same as the column not being returned (different to receiving a '0' value)
-```
-
-# Encryption
-Pho/rm supports application-level encryption of data in either direction to the datasource using `SecureValueAttribute`:
-```CSharp
-record RecordDTO (
-    long Id,
-    [property: SecureValue("DataClassification", nameof(Id))] string Data // Decrypt on receipt
-);
-interface IRecord_UpdateData
-{
-    long Id { get; }
-    [SecureValue("DataClassification", nameof(Id))] string Data { get; } // Encrypt on send
-}
-```
-
-These properties will be processed using the relevant `IEncryptor` instance, based on the registered provider's handling of the `DataClassification` value:
-```CSharp
-class MyEncryptionProvider : IEncryptionProvider
-{
-    public IEncryptor GetDecryptor(string dataClassification, byte[] data) => new MyEncryptor();
-    public IEncryptor GetEncryptor(string dataClassification) => new MyEncryptor();
-}
-
-class MyEncryptor : IEncryptor
-{
-    public byte[] Authenticator { get; set; } // Provided by framework, as needed
-    public byte[] InitialVector { get; }
-
-    public byte[] Decrypt(byte[] data)
-    {
-        // TODO: decrypt data using this state
-    }
-
-    public byte[] Encrypt(byte[] value)
-    {
-        // TODO: encrypt value using this state
-    }
-}
-
-// Registered at startup
-IFY.Phorm.GlobalSettings.EncryptionProvider = new MyEncryptionProvider();
-```
-
-Currently, the encryption framework supports properties with type `byte`, `byte[]`, `char`, `DateOnly`, `DateTime`, `decimal`, `double`, `float`, `Guid`, `int`, `long`, `short`, or `string`. Any other property type will throw an `InvalidCastException`.
-
-Encryption and transformations can be combined and will work as expected:
-```CSharp
-class MyEntity
-{
-    long Id { get; }
-
-    // Decrypts from storage and then converts to lowercase
-    [SecureValue("DataClassification", nameof(Id)), CaseTransformer]
-    public string Text { get; set; }
-}
-
-interface IMyEntityContract : IPhormContract
-{
-    long Id { get; }
-
-    // Converts to uppercase and then encrypts to storage
-    [SecureValue("DataClassification", nameof(Id)), CaseTransformer]
-    string Text { get; }
-}
+// A negative 'Number' value in the resultset will be treated the same as the column not being returned (different to receiving a '0' value), but without any warnings
 ```
