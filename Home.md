@@ -4,7 +4,7 @@ Then check out the [getting started guide](getting-started).
 
 Providers supported:
 * SQL Server
-* SQLite
+* SQLite (WIP)
 
 # Feature list
 * [Contract and entity modeling](howto-contracts)
@@ -12,7 +12,7 @@ Providers supported:
 * [Sending data](howto-call)
 * [Matching additional resultsets](howto-get#resultsets)
 * [Transforming data](howto-transphormation)
-* [Encrypting/decrypting data](howto-transphormation#encryption)
+* [Encrypting/decrypting data](howto-encryption)
 * [Handling contract output and returns](howto-call#output)
 * [Entity polymorphism](howto-get#genspec)
 * [Connection contexts](howto-connectivity#context)
@@ -33,7 +33,7 @@ Libraries marked "native" are included in the official Pho/rm repository.
 | Version | Build framework | Test framework | Notable feature differences
 | - | - | - | -
 | **Pho/rm v1.x** | .NET Standard 2.1, .NET 6.0 | .NET Core 3.1, .NET 6.0, .NET 7.0 | None
-| **Pho/rm v2.x** | .NET Standard 2.1, .NET 8.0 | .NET 8.0 | None
+| **Pho/rm v2.x** | .NET Standard 2.1, .NET 10.0 | .NET 10.0 | None
 
 # Provider notes
 

@@ -11,7 +11,7 @@
 * [Call / CallAsync](howto-call)
   * [Contract output and returns](howto-call#output)
 * [Transforming data](howto-transphormation)
-  * [Encrypting/decrypting data](howto-transphormation#encryption)
+* [Application-level encryption](howto-encryption)
 * [Connection contexts](howto-connectivity#context)
 * [Using transactions](howto-connectivity#transactions)
 * [Log and error events](howto-events)

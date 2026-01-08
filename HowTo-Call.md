@@ -211,9 +211,7 @@ int result = await session.CallAsync<IMyContract>(new { Id = 123 });
 ```
 
 # Calculated members
-> Note: Due to the limitations described here, implemented interface members are not recommended and support may be removed in future versions of Pho/rm.
-
-Implemented interface properties will be sent like other contract members, if applied to an implementing class:
+Implemented interface properties will be sent like other contract members:
 ```CSharp
 interface IMyContract : IPhormContract
 {
@@ -229,13 +227,7 @@ int result = await session.CallAsync<IMyContract>(new MyEntity());
 // SQL: EXEC [dbo].[usp_MyContract] @Id = 123, @Value = 'test'
 ```
 
-Unfortunately, because anonymous objects do not implement the interface, the implementation is ignored and the property must be supplied like a normal property:
-```CSharp
-int result = await session.CallAsync<IMyContract>(new { Id = 123, Value = "new test" });
-// SQL: EXEC [dbo].[usp_MyContract] @Id = 123, @Value = 'new test'
-```
-
-For more complex logic, method results can be included to provide additional values using `ContractMemberAttribute`, with the same limitation:
+For more complex logic, method results can be included to provide additional values using `ContractMemberAttribute`:
 ```CSharp
 interface IMyContract : IPhormContract
 {

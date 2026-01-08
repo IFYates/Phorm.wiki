@@ -34,7 +34,7 @@ ICollection<TResult> entities = await session.GetAsync<ICollection<TResult>>()!;
 
 If the `StrictResultSize` property is `true`, a datasource result containing multiple entities on a `GetAsync<TResult>` call will throw `InvalidOperationException`.
 
-**Note:** When using `IEnumerable<TResult>` or `ICollection<TResult>`, property resolution happens latently, only as required. Using subsequent resultsets will always evaluate these immediately.
+> **Note:** When using `IEnumerable<TResult>` or `ICollection<TResult>`, property resolution happens latently, only as required. Using [subsequent resultsets](#resultsets) will always evaluate these immediately.
 
 # Entity DTOs
 Any [Plain Old CLR Object](https://stackoverflow.com/questions/250001/poco-definition#250006) can be used as an entity DTO, including `record`s.
@@ -331,9 +331,9 @@ record Parent(long Id, string Name)
 # GenSpec
 Pho/rm supports the "Generalised-Specialised" pattern, providing some polymorphism ability with entities and resultsets.
 
-**Note:** [Additional resultsets](#resultsets) are not currently supported for GenSpec results due to confusing syntax and structure.
+> **Note:** [Additional resultsets](#resultsets) are not currently supported for GenSpec results due to confusing syntax and structure.
 
-While Pho/rm is only interested in the shape returned by the procedure, the easiest way to model a Gen-Spec structure is using one-to-one relationships between tables:
+While Pho/rm is only interested in the shape returned by the procedure, the easiest way to model a GenSpec structure is using one-to-one relationships between tables:
 ```SQL
 -- The Generalised entity
 CREATE TABLE [Person] (
@@ -386,12 +386,10 @@ record Faculty(long Id, string Name, int TypeId, string Department) : Person(Id,
 
 The `PhormSpecOfAttribute` declarations define which property and value to match when detecting the concrete class to use.
 
-Note that if there are multiple active DTOs with the same selector information, the first one mapped will be used.
-
 The use of `GetAsync` will then expect a `GenSpec<>` definition starting with the base generalised type and the list of expected specialised types:
 ```CSharp
-var results = await session.From("GetEveryone")
-    .GetAsync<GenSpec<PersonGen, Student, Faculty>>()!;
+var results = (await session.From("GetEveryone")
+    .GetAsync<GenSpec<PersonGen, Student, Faculty>>())!;
 // SQL: EXEC [dbo].[usp_GetEveryone]
 
 // Choosing which types to use
@@ -400,13 +398,15 @@ IEnumerable<Student> students = results.OfType<Student>();
 IEnumerable<Faculty> faculty = results.OfType<Faculty>();
 ```
 
-Note that `GetAsync<GenSpec<...>>` can be safely assumed to never return `null` with the `!` decorator.
+Records are resolved to the first "SpecOf" selector they match based on the order supplied in the `GenSpec<>`.
+
+> *Tip:*  `GetAsync<GenSpec<...>>` can be safely assumed to never return `null` with the `!` decorator.
 
 If the results contain a record that doesn't match any condition (e.g., a `TypeId` of `3` in the above example), these will be available as the base type if it is not `abstract`, otherwise they will be excluded.
 
 # Additional information
 ## Return value
-Unlike ["call" contracts](HowTo-Call), the return value is not the result of the `Get`/`GetAsync` method and must be accessed using the `ContractMember` syntax:
+Unlike ["call" contracts](HowTo-Call), the result of `GetAsync` is not the contract return value.  If it is needed, it must be accessed using the `ContractMember` syntax:
 
 ```CSharp
 var arg = new
@@ -420,9 +420,9 @@ Data[] allData = await session.From<IGetAllDataItems>(arg)
 // arg.Return.Value will be the same value as "result"
 ```
 
-**Note:** Since the default will be `0` if omitted, the same as non-execution, it is recommended to use a standard non-`0` value for success (e.g., `1`) for actions that are not returning a meaningful result value, so that it can still be tested for success.
+> **Note:** Since the default will be `0` if omitted, the same as non-execution, it is recommended to use a standard non-`0` value for success (e.g., `1`) for actions that are not returning a meaningful result value, so that it can still be tested for success.
 
-Use negative results to return unique errors/validation failures per stored procedure.
+> *Tip:* Use negative results to return unique errors/validation failures per stored procedure.
 
 ## Logs
 Procedures can also output useful [logs](HowTo-Events#Logs) to help track or diagnose behaviour.
